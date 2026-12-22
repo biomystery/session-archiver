@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -427,7 +428,12 @@ def main(argv=None) -> int:
     from .publish import PublishError
     args = build_parser().parse_args(argv)
     try:
-        return args.fn(args) or 0
+        rc = args.fn(args) or 0
+        sys.stdout.flush()
+        return rc
+    except BrokenPipeError:  # reader closed early, e.g. `show ... | head`
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
     except (PublishError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import unittest
 
@@ -94,6 +95,30 @@ class IndexSearchTests(unittest.TestCase):
         self.assertIn("antigravity:s2", {h["gid"] for h in hits})
         eng, _ = idx.search(self.con, "配额", engine="fts")  # unicode61 treats CJK runs as one token
         self.assertEqual(eng, "fts")
+
+    def test_search_in_read_only_folder(self):
+        d = tmpdir()
+        con = idx.connect(d / "s.db")
+        idx.upsert_session(con, sample_session(sid="s1"), "h", None)
+        con.commit()
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        con.close()
+        os.chmod(d / "s.db", 0o444)
+        os.chmod(d, 0o555)
+        try:
+            ro = idx.connect_read(d / "s.db")
+            for q in ("blog", "博客", "博客文章"):
+                self.assertTrue(idx.search(ro, q)[1], q)
+            ro.close()
+        finally:
+            os.chmod(d, 0o755)
+
+    def test_unreadable_index_is_an_error_not_zero_hits(self):
+        con = sqlite3.connect(":memory:")  # no tables
+        with self.assertRaises(sqlite3.OperationalError):
+            idx.search(con, "quota")
+        with self.assertRaises(FileNotFoundError):
+            idx.connect_read(tmpdir() / "missing.db")
 
     def test_tool_filter_and_reupsert(self):
         _, hits = idx.search(self.con, "quota", tool="claude")

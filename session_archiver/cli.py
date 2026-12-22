@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from . import config as config_mod
+from .index import connect_read
 from .util import dir_size, human
 
 
@@ -200,7 +201,7 @@ def cmd_audit(args) -> int:
 
 def cmd_stats(args) -> int:
     cfg = _cfg(args)
-    con = sqlite3.connect(str(cfg.index_db))
+    con = connect_read(cfg.index_db)
     print(f"{'tool':12s} {'sess':>5s} {'msgs':>6s} {'tools':>6s} {'tok_in':>12s} {'tok_out':>10s} {'cache_rd':>13s} "
           f"{'429':>4s} {'err':>4s}  first → last")
     for row in con.execute(
@@ -234,7 +235,7 @@ def cmd_stats(args) -> int:
 def cmd_search(args) -> int:
     from . import index as idx
     cfg = _cfg(args)
-    con = sqlite3.connect(str(cfg.index_db))
+    con = connect_read(cfg.index_db)
     roles = ("user", "assistant", "tool", "system") if args.all_roles else ("user", "assistant")
     engine, hits = idx.search(con, " ".join(args.query), limit=args.limit, tool=args.tool, engine=args.engine, roles=roles)
     if args.json:
@@ -248,7 +249,7 @@ def cmd_search(args) -> int:
 
 def cmd_show(args) -> int:
     cfg = _cfg(args)
-    con = sqlite3.connect(str(cfg.index_db))
+    con = connect_read(cfg.index_db)
     row = con.execute("SELECT gid, md_path FROM sessions WHERE gid=? OR gid LIKE ? OR session_hash LIKE ? LIMIT 2",
                       (args.gid, f"%{args.gid}%", f"{args.gid}%")).fetchall()
     if len(row) != 1:
@@ -266,7 +267,7 @@ def cmd_telemetry(args) -> int:
     from .telemetry import build, to_csv
     from .adapters.antigravity import AntigravityAdapter
     cfg = _cfg(args)
-    con = sqlite3.connect(str(cfg.index_db))
+    con = connect_read(cfg.index_db)
     unattributed = None
     try:
         ag = AntigravityAdapter(cfg)
@@ -420,7 +421,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.fn(args) or 0
-    except PublishError as e:
+    except (PublishError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 

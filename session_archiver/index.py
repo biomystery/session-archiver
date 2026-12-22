@@ -54,6 +54,24 @@ def connect(path: Path) -> sqlite3.Connection:
     return con
 
 
+def connect_read(path: Path) -> sqlite3.Connection:
+    """For search/show/stats/telemetry. Agents often run these in a read-only sandbox, where SQLite
+    cannot create the -shm file a WAL database needs; then open the file as immutable instead."""
+    if not path.exists():
+        raise FileNotFoundError(f"no index at {path}; run `session-archiver sync` first")
+    con = sqlite3.connect(str(path))
+    try:
+        con.execute("SELECT 1 FROM sessions LIMIT 1").fetchone()
+    except sqlite3.OperationalError:
+        con.close()
+        wal = Path(str(path) + "-wal")
+        if wal.exists() and wal.stat().st_size:
+            raise  # immutable would silently miss rows that are still in the -wal
+        con = sqlite3.connect(f"{path.resolve().as_uri()}?immutable=1", uri=True)
+    con.execute("PRAGMA temp_store=MEMORY")  # no temp files in a read-only sandbox
+    return con
+
+
 def message_body(m) -> str:
     parts = []
     if m.text:
@@ -139,12 +157,11 @@ def search(con: sqlite3.Connection, query: str, limit: int = 20, tool: str | Non
                   FROM {table} JOIN messages m ON m.id = {table}.rowid JOIN sessions s ON s.gid = m.gid
                   WHERE {table} MATCH ? {where_tool} {role_sql}
                   ORDER BY bm25({table}) LIMIT ?"""
-        for q in (query, _quote_terms(query)):
-            try:
-                rows = con.execute(sql, [q] + params_tail + [limit]).fetchall()
-                break
-            except sqlite3.OperationalError:
-                continue
+        try:
+            rows = con.execute(sql, [query] + params_tail + [limit]).fetchall()
+        except sqlite3.OperationalError:  # not valid FTS5 syntax: search the words literally
+            # a second failure is a real one (e.g. unreadable index); "no hits" would be a wrong answer
+            rows = con.execute(sql, [_quote_terms(query)] + params_tail + [limit]).fetchall()
     else:
         cond = " AND ".join("m.body LIKE ?" for _ in terms)
         sql = f"""SELECT m.gid, s.tool, s.title, m.ts, m.role, m.body, 0 FROM messages m JOIN sessions s ON s.gid = m.gid

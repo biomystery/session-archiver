@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+# never commit archive data
+raw/
+norm/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.jsonl.gz
+/tmp/

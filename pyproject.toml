@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "session-archiver"
+version = "0.1.0"
+description = "Archive, redact, index (dual FTS5) and search AI coding-agent sessions from every computer you use: Claude Code, Claude desktop, Codex, Antigravity, Cursor, Copilot."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+license = { text = "MIT" }
+
+[project.scripts]
+session-archiver = "session_archiver.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["session_archiver*"]

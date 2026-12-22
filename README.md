@@ -176,12 +176,27 @@ Never copied to raw: `auth.json`, `settings.json`, `config.*`, `cache/`, `log/`,
 ## More than one computer
 
 Sessions live on the computer where you ran the agent. `session-archiver` brings them together: install it on each
-computer, point every one at the same archive folder, and search them all from any of them.
+computer, point every one at the same archive folder, and search them all from any of them. There is no limit on how many.
 
-1. **Install** on the second computer, the same way as the first.
+```mermaid
+flowchart LR
+    A["Laptop"] --> L
+    B["Desktop"] --> D
+    C["Mac mini"] --> M
+    E["Next computer"] -.-> N
+    subgraph F["One archive folder (cloud-synced or shared)"]
+        L["laptop/"]
+        D["desktop/"]
+        M["mac-mini/"]
+        N["next-computer/"]
+    end
+    F -->|reindex| S["One search<br/>every tool, every computer"]
+```
+
+1. **Install** on each computer, the same way as the first.
 2. **Configure:** `init --machine my-laptop --onedrive <the same archive folder>`. Each computer writes to its own
-   `<profile>/<machine>/` subfolder, so they never overwrite each other. If the folder is auto-detected on both, plain
-   `init` is enough.
+   `<profile>/<machine>/` subfolder, so they never overwrite each other as long as each has a **unique machine id**
+   (default: the hostname). If the same folder is auto-detected on all of them, plain `init` is enough.
 3. **Run** `run` on each computer, then `reindex` on any of them: it builds one search index from every computer's `norm/`.
 
 To keep one computer's sessions on that computer only, set `onedrive = ""` and `archive_repo = ""` in its config.

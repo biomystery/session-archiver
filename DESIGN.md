@@ -134,6 +134,9 @@ or `~/Desktop` synced through iCloud is not detected.
 isPrivate` must be `true` before any push; never `--force`; refuses to commit `raw/`,
 `norm/`, `*.db`/`*.sqlite`, files > 5 MB or a tree > 100 MB, and refuses if `audit` fails.
 
+Computers share one repo, a folder each. A push first merges what the others pushed (histories may be unrelated), rebuilds
+`manifest.jsonl` from both sides, and audits the merged tree. A computer's own sessions are audited before the commit.
+
 ## Profiles & machines
 
 `profile` (personal|work) separates archive subtrees and Markdown repos; `machine` is in

@@ -3,7 +3,7 @@
 Hard rules (enforced in code):
   * repos are created only with `gh repo create --private`;
   * before ANY push, `gh repo view <repo> --json isPrivate` must report true;
-  * never force-push;
+  * never force-push; sessions pushed by other computers are merged in first;
   * refuse to commit raw/, norm/, *.db / *.sqlite files;
   * refuse to push if `audit` finds leaks or size limits are exceeded.
 """
@@ -93,7 +93,44 @@ def create_private(repo: Path, slug: str, description: str = "") -> str:
     return slug
 
 
-def push(repo: Path) -> str:
+def _manifest_rows(text: str) -> dict[str, dict]:
+    return {r["gid"]: r for r in map(json.loads, filter(str.strip, text.splitlines()))}
+
+
+def merge_remote(repo: Path, branch: str, machine: str) -> bool:
+    """Bring in what other computers pushed. Each writes only sessions/<machine>/, so the one shared file
+    to reconcile is manifest.jsonl. -> True if a merge commit was made."""
+    if not sh(["git", "ls-remote", "--heads", "origin", branch], cwd=repo):
+        return False  # first push to an empty repo
+    sh(["git", "fetch", "-q", "origin", branch], cwd=repo)
+    theirs = sh(["git", "rev-parse", "FETCH_HEAD"], cwd=repo)
+    if subprocess.run(["git", "merge-base", "--is-ancestor", theirs, "HEAD"], cwd=repo).returncode == 0:
+        return False
+    mpath = repo / "manifest.jsonl"
+    ours = _manifest_rows(mpath.read_text(encoding="utf-8")) if mpath.exists() else {}
+    remote = _manifest_rows(sh(["git", "show", f"{theirs}:manifest.jsonl"], cwd=repo, check=False))
+    try:
+        # unrelated histories: each computer starts its own archive before the first push
+        sh(["git", "merge", "-q", "--no-commit", "--no-ff", "--allow-unrelated-histories",
+            "-X", "ours", "-X", "no-renames", theirs], cwd=repo)
+        # own rows from here, every other computer's rows from the remote
+        rows = {**ours, **remote, **{g: r for g, r in ours.items() if r.get("machine") == machine}}
+        rows = {g: r for g, r in rows.items() if (repo / r.get("path", "")).is_file()}
+        mpath.write_text("".join(json.dumps(rows[g], ensure_ascii=False, sort_keys=True) + "\n" for g in sorted(rows)),
+                         encoding="utf-8")
+        _total, problems = check_tree(repo)
+        if problems:
+            raise PublishError("refusing to merge: " + "; ".join(problems))
+        sh(["git", "add", "-A"], cwd=repo)
+        sh(["git", "commit", "-q", "-m", f"merge: other computers into {machine}"], cwd=repo)
+    except Exception:
+        subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
+        raise
+    return True
+
+
+def push(repo: Path, machine: str, audit) -> str:
+    """`audit()` must raise PublishError on a leak; it runs on the merged tree, right before the push."""
     slug = origin_slug(repo)
     if not slug:
         raise PublishError("no GitHub origin configured (use --create OWNER/NAME)")
@@ -102,5 +139,7 @@ def push(repo: Path) -> str:
     branch = sh(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo)
     # large first pushes over HTTPS fail with "RPC failed; HTTP 400" at git's default buffer
     sh(["git", "config", "http.postBuffer", "524288000"], cwd=repo)
+    merge_remote(repo, branch, machine)
+    audit()
     sh(["git", "push", "-u", "origin", branch], cwd=repo)  # never --force
     return slug

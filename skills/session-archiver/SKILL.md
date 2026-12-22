@@ -31,7 +31,7 @@ ls ~/.config/session-archiver/*.toml
 | usage, models, disk | `sa stats` |
 | archive now | `sa run` (backup + sync + audit) |
 | leak check | `sa audit` (exit 1 on any leak) |
-| publish Markdown | `sa publish --push` (private repo only) |
+| publish Markdown | `sa publish --push` (private repo only; all computers can share one repo, a folder each) |
 | usage telemetry, no text | `sa telemetry-export --out FILE --tool agy [--since YYYY-MM-DD]` |
 | search all machines | `sa reindex` (rebuilds from every machine's `norm/`) |
 

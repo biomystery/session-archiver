@@ -305,16 +305,24 @@ def cmd_publish(args) -> int:
     if not repo or not repo.exists():
         print("no archive repo; run sync first")
         return 1
-    rep = run_audit(cfg, include_norm=False)
-    if not rep.ok:
-        print(f"audit found {len(rep.leaks)} leaks — refusing to publish")
-        return 1
+
+    def check(own_only: bool = False) -> None:
+        def own(f: str) -> bool:
+            parts = Path(f).relative_to(repo).parts
+            return parts[1] == cfg.machine if parts[0] == "sessions" else parts[0] != "manifest.jsonl"
+        bad = sorted({f for f, _label, _masked in run_audit(cfg, include_norm=False).leaks if not own_only or own(f)})
+        if bad:
+            raise pub.PublishError(f"audit found leaks in {len(bad)} files, refusing to publish: " + ", ".join(bad[:5]))
+
+    # Before the commit, check this computer's sessions (their titles are in the manifest too). Another computer's
+    # files may already be fixed in the remote, so the full check comes after the merge, before the push.
+    check(own_only=True)
     sha = pub.commit(repo, args.message or f"sync: {cfg.machine}")
     print(f"commit: {sha or '(nothing to commit)'}")
     if args.create:
         print("created/verified private repo:", pub.create_private(repo, args.create, "Private AI session archive"))
     if args.push:
-        print("pushed to private repo:", pub.push(repo))
+        print("pushed to private repo:", pub.push(repo, cfg.machine, check))
     return 0
 
 

@@ -94,8 +94,11 @@ To keep one computer's sessions on that computer only, set `onedrive = ""` and `
 Put the same `[redact] extra_terms` (account handles, usernames) in every computer's config. Each one redacts with its own
 list; `audit --all-machines` finds terms that one computer knew and another did not.
 
-`publish` pushes the Markdown of the computer it runs on. Give each computer its own private repo: two computers pushing
-to one repo have unrelated histories, so the second push is rejected.
+All computers can share one private GitHub repo, with one folder each (`sessions/<machine>/`). Run
+`publish --create OWNER/NAME --push` with the same name on every computer: it creates the repo the first time, and after
+that merges what the other computers pushed before pushing its own. So each computer also ends up with the Markdown of
+the others, as of its last push. `publish` then audits all of it, so use the same `extra_terms` everywhere: a term that one
+computer missed stops the others from publishing until that computer adds it, runs `sync --force` and publishes again.
 
 ### Sources
 

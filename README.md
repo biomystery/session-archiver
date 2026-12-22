@@ -47,7 +47,7 @@ You choose. The agent asks before the first backup.
 | Place | What it holds | Good for |
 |---|---|---|
 | **Cloud storage** (OneDrive, iCloud Drive, Dropbox, Google Drive) or any folder | Redacted sessions and the search index from every computer | The shared archive that brings your computers together |
-| **Private GitHub repo** (optional, one per computer) | Redacted Markdown, one readable file per session | Browsing, version history, a second off-site copy |
+| **Private GitHub repo** (optional) | Redacted Markdown from every computer: one folder per computer, one readable file per session | Browsing, version history, a second off-site copy |
 | **Raw originals** (optional) | Unredacted copies of the tools' own files | Exact recovery. Never pushed to git |
 
 Know this before the first run:

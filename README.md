@@ -1,5 +1,9 @@
 # session-archiver
 
+![session-archiver banner](assets/banner.png)
+
+> Read the story behind it: [Your coding agents can delete your history. Keep your own copy.](https://biomystery.github.io/blog/archiving-five-ai-coding-agents/)
+
 **Turn your scattered AI coding sessions into one archive you own.** An agent skill that collects them from every
 tool and every computer you use, into files you can search, keep, and hand back to an agent to study.
 

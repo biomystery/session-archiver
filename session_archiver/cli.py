@@ -248,18 +248,25 @@ def cmd_search(args) -> int:
 
 
 def cmd_show(args) -> int:
+    from .render_md import render
+    from .sync import norm_file, read_norm
     cfg = _cfg(args)
     con = connect_read(cfg.index_db)
-    row = con.execute("SELECT gid, md_path FROM sessions WHERE gid=? OR gid LIKE ? OR session_hash LIKE ? LIMIT 2",
+    row = con.execute("SELECT gid, md_path, machine, tool, source_id FROM sessions WHERE gid=? OR gid LIKE ? OR session_hash LIKE ? LIMIT 2",
                       (args.gid, f"%{args.gid}%", f"{args.gid}%")).fetchall()
     if len(row) != 1:
         print(f"{'no' if not row else 'ambiguous'} match for {args.gid!r}")
         return 1
-    gid, md = row[0]
+    gid, md, machine, tool, source_id = row[0]
     if md and cfg.archive_repo and (cfg.archive_repo / md).exists():
         print(cfg.archive_repo / md if args.path else (cfg.archive_repo / md).read_text())
-    else:
-        print(gid, "(no markdown)")
+        return 0
+    # Markdown exists only on the computer that made it; the shared norm/ copy has every computer's sessions.
+    norm = norm_file(cfg.norm_root / machine, tool, source_id)
+    if not norm.exists():
+        print(f"{gid}: no Markdown here and no copy at {norm}")
+        return 1
+    print(norm if args.path else render(read_norm(norm)))
     return 0
 
 

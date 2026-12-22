@@ -58,9 +58,12 @@ def scrub_session(s: Session, home: HomeNormalizer | None) -> Session:
     return s
 
 
+def norm_file(machine_dir: Path, tool: str, source_id: str) -> Path:
+    return machine_dir / tool / f"{source_id.replace('/', '__')}.jsonl.gz"
+
+
 def norm_path(cfg: Config, s: Session) -> Path:
-    safe = s.source_id.replace("/", "__")
-    return cfg.norm_dir / s.tool / f"{safe}.jsonl.gz"
+    return norm_file(cfg.norm_dir, s.tool, s.source_id)
 
 
 def norm_bytes(s: Session) -> bytes:

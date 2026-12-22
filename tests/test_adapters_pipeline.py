@@ -206,6 +206,24 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(manifest), 5)
         self.assertTrue(cfg.onedrive_index_db.exists())
 
+    def test_show_session_from_another_computer(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from session_archiver import cli
+        from session_archiver.sync import reindex_from_norm
+        root = tmpdir()
+        cfg = make_cfg(root, **build_fixture_home(root))
+        run_sync(cfg)
+        other = make_cfg(root)  # a second computer: same archive folder, no sessions of its own
+        other.machine, other.local, other.archive_repo = "second", root / "local2", root / "repo2"
+        self.assertEqual(reindex_from_norm(other), 5)
+        gid = json.loads((cfg.archive_repo / "manifest.jsonl").read_text().splitlines()[0])["gid"]
+        out = io.StringIO()
+        with mock.patch.object(cli, "_cfg", return_value=other), contextlib.redirect_stdout(out):
+            rc = cli.cmd_show(SimpleNamespace(gid=gid, path=False))
+        self.assertEqual(rc, 0)
+        self.assertIn(f'gid: "{gid}"', out.getvalue())
+
     def test_text_ok_survives_norm_roundtrip(self):
         s = sample_session(texts={"user": "ok"})
         back = Session.from_records(s.to_records())
